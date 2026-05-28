@@ -1,0 +1,3 @@
+# Required only if using --llm flag (OpenAI LLM classifier)
+# The rule-based classifier works with no dependencies at all.
+openai>=1.0.0

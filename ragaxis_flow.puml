@@ -1,0 +1,164 @@
+@startuml ragaxis_system_flow
+!theme blueprint
+top to bottom direction
+
+skinparam BackgroundColor white
+skinparam Shadowing false
+skinparam RoundCorner 12
+skinparam DefaultFontName Segoe UI
+skinparam DefaultFontSize 11
+skinparam ArrowThickness 2
+skinparam ArrowColor #1565C0
+skinparam PackageStyle rectangle
+skinparam PackageBorderThickness 2
+skinparam PackageBorderColor #37474F
+skinparam ComponentBackgroundColor white
+skinparam ComponentBorderColor #455A64
+skinparam ComponentBorderThickness 1.5
+skinparam ComponentFontColor #212121
+skinparam PackageFontStyle bold
+skinparam NoteBackgroundColor #FFFDE7
+skinparam NoteBorderColor #F9A825
+
+title "RAGAxis — System Flow\n<size:10>8-Axis Query Classification · Rule Engine · LLM Fallback · Diagram Generation · Stack Advisor</size>"
+
+' ─────────────────────────────────────────────────────────────
+' ENTRY POINTS
+' ─────────────────────────────────────────────────────────────
+actor "User" as USER #1565C0
+
+package "Entry Points" as EP #E3F2FD {
+  component "chatbot.py\n<size:9>Interactive REPL\n/classify /stack /axes\n/layers /debug /history</size>" as CHAT #00BCD4
+  component "main.py\n<size:9>CLI batch mode\nsingle · multi · interactive\n--llm · --stack flags</size>" as MAIN #00BCD4
+}
+
+USER --> CHAT : python chatbot.py
+USER --> MAIN : python main.py [query]
+
+' ─────────────────────────────────────────────────────────────
+' SLASH COMMAND ROUTER
+' ─────────────────────────────────────────────────────────────
+package "Command Router  (chatbot only)" as CR #FFF9C4 {
+  component "/classify" as CMD_CL #FFD54F
+  component "/stack" as CMD_ST #FFD54F
+  component "/axes · /layers · /llms" as CMD_INF #FFD54F
+  component "/debug · /history · /clear" as CMD_UTIL #FFD54F
+}
+
+CHAT --> CR : slash command\ndetected
+
+' ─────────────────────────────────────────────────────────────
+' LAYER 0 — 8-AXIS CLASSIFIER
+' ─────────────────────────────────────────────────────────────
+package "Layer 0 — 8-Axis Classifier  [classifier.py]" as L0 #FFC107 {
+
+  package "LLM Path  (if client available)" as LLP #FFF8E1 {
+    component "OpenAI / Ollama\nLlama 3.1 8B" as LLM_CL #FFD54F
+  }
+
+  package "Rule-Based Path  (always available)" as RBP #FFF8E1 {
+    component "Keyword &\nRegex Matcher" as RB #FFD54F
+  }
+
+  package "8 Classification Axes  (output)" as AX #FFF3E0 {
+    component "1 Intent\n<size:9>Informational · Transactional\nAnalytical · Conversational · Clarification</size>" as AX1 #FFD54F
+    component "2 Complexity\n<size:9>Simple · Compound · Multi-turn</size>" as AX2 #FFD54F
+    component "3 Domain\n<size:9>Business · Technical · Finance\nHR · Ops · General · OOS</size>" as AX3 #FFD54F
+    component "4 Interaction Type\n<size:9>Retrieval · Transform\nAnalysis · Task Execution</size>" as AX4 #FFD54F
+    component "5 Sentiment\n<size:9>Neutral · Positive · Negative</size>" as AX5 #FFD54F
+    component "6 Urgency\n<size:9>Urgent · Routine</size>" as AX6 #FFD54F
+    component "7 Input Format\n<size:9>Text · Document · Multimodal</size>" as AX7 #FFD54F
+    component "8 Data Sensitivity\n<size:9>Public · Internal · Confidential</size>" as AX8 #FFD54F
+  }
+}
+
+CHAT --> L0 : plain text\nquery
+MAIN --> L0 : query string
+CMD_CL --> L0 : query entered\nfor /classify
+
+LLM_CL --> AX : classified JSON
+RB --> AX : rule-matched\ndefaults
+
+note right of L0
+  LLM is tried first.
+  On ImportError / missing key →
+  rule-based fallback fires.
+end note
+
+' ─────────────────────────────────────────────────────────────
+' RULE ENGINE
+' ─────────────────────────────────────────────────────────────
+package "Rule Engine  [rule_engine.py]" as RE #E8F5E9 {
+  component "Pattern Matcher\n<size:9>Regex · Priority-ranked rules\nGreetings · Help · /axes · /layers\nLLM list · Layer Q&A · Classifier FAQ</size>" as PM #66BB6A
+  component "Instant Answer\n<size:9>No LLM required</size>" as IA #A5D6A7
+}
+
+L0 --> RE : classification\n+ original query
+PM --> IA : match found
+
+note right of RE
+  Rule Engine fires BEFORE LLM.
+  Returns None on no match →
+  triggers LLM fallback.
+end note
+
+' ─────────────────────────────────────────────────────────────
+' ROUTING DECISION
+' ─────────────────────────────────────────────────────────────
+package "Route Decision  [diagram_builder._route()]" as RD #E3F2FD {
+  component "RAG Pipeline\n<size:9>Intent=Informational\nor Interaction=Retrieval</size>" as RT_RAG #00BCD4
+  component "Supervisor / Agents\n<size:9>Task Execution\nComplex / Multi-turn\nIntent=Analytical</size>" as RT_SUP #2196F3
+  component "Direct LLM\n<size:9>Conversational\nSimple queries</size>" as RT_DL #64B5F6
+  component "Fallback Handler\n<size:9>Domain=Out-of-scope</size>" as RT_FB #B0BEC5
+}
+
+L0 --> RD : 8-axis vector
+
+' ─────────────────────────────────────────────────────────────
+' LLM FALLBACK (chatbot)
+' ─────────────────────────────────────────────────────────────
+package "LLM Fallback  (chatbot.py)" as LF #F3E5F5 {
+  component "Ollama\nLlama 3.1 8B\n<size:9>localhost:11434</size>" as OLLAMA #CE93D8
+  component "System Prompt\n<size:9>Enterprise AI Architecture\nAdvisor context injected</size>" as SP #E1BEE7
+  component "Conversation\nHistory\n<size:9>per-session memory</size>" as HIST #E1BEE7
+}
+
+RE --> LF : no rule match\n→ LLM needed
+SP --> OLLAMA
+HIST --> OLLAMA
+OLLAMA --> USER : contextual\nanswer
+
+' ─────────────────────────────────────────────────────────────
+' DIAGRAM BUILDER
+' ─────────────────────────────────────────────────────────────
+package "Diagram Builder  [diagram_builder.py]" as DB #FFF3E0 {
+  component "Component\nColour Engine\n<size:9>ACTIVE #00BCD4\nDEFAULT #FFFFFF\nINACTIVE #ECEFF1</size>" as CCE #FF9800
+  component "7-Layer PlantUML\nGenerator\n<size:9>L0 Classifier → L1 Input\nL2 Routing → L3 Retrieval\nL4 Generation → L5 Orchestration\nL6 Response → L7 Observability</size>" as PG #FFB74D
+  component "output/query_NN.puml\n<size:9>auto-created · numbered</size>" as OUTP #FFE082
+}
+
+RD --> DB : route + 8-axis\nclassification
+CCE --> PG : per-component\nactive/inactive flags
+PG --> OUTP : .puml file written
+
+' ─────────────────────────────────────────────────────────────
+' TECH STACK ADVISOR
+' ─────────────────────────────────────────────────────────────
+package "Tech Stack Advisor  [tech_stack_advisor.py]" as TSA #E8EAF6 {
+  component "7-Question\nQuestionnaire\n<size:9>Cloud · Budget · Sensitivity\nScale · Latency · Agents · Compliance</size>" as Q7 #5C6BC0
+  component "Layer-by-Layer\nRecommendation\n<size:9>L0→L7 with free/OSS options\nper deployment profile</size>" as REC #7986CB
+}
+
+CMD_ST --> TSA
+MAIN --> TSA : --stack flag
+
+Q7 --> REC
+REC --> USER : full technology\nstack report
+
+' ─────────────────────────────────────────────────────────────
+' OUTPUT PATHS
+' ─────────────────────────────────────────────────────────────
+IA --> USER : instant answer\n(no LLM)
+OUTP --> USER : render via\nVS Code PlantUML\nor plantuml.com
+
+@enduml
